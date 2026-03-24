@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛰️ Satellite Screenshot Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f0f4ff; min-height: 100vh; padding: 2rem 1rem; color: #1a1a1a; }
+  .container { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.2rem; }
+  .subtitle { font-size: 0.85rem; color: #666; margin-bottom: 1.5rem; }
+  .card { background: #fff; border-radius: 12px; border: 1px solid #e0e0e0; padding: 1.25rem; margin-bottom: 1rem; }
+  label { display: block; font-size: 0.8rem; font-weight: 500; color: #555; margin-bottom: 0.35rem; }
+  input, select { width: 100%; padding: 0.55rem 0.75rem; border: 1px solid #d0d0d0; border-radius: 8px; font-size: 0.9rem; outline: none; background: #fff; color: #1a1a1a; transition: border-color 0.15s; }
+  input:focus, select:focus { border-color: #4a6cf7; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .btn-primary { width: 100%; padding: 0.7rem; border-radius: 8px; border: none; cursor: pointer; font-size: 0.95rem; font-weight: 700; background: #4a6cf7; color: #fff; transition: opacity 0.15s, transform 0.1s; margin-top: 0.5rem; }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { background: #a0a8d8; cursor: not-allowed; transform: none; }
+  .btn-dl { width: 100%; background: #16a34a; color: #fff; margin-top: 0.75rem; padding: 0.7rem; border-radius: 8px; border: none; font-size: 0.95rem; font-weight: 700; cursor: pointer; transition: opacity 0.15s; }
+  .btn-dl:hover { opacity: 0.9; }
+  #status { font-size: 0.82rem; margin-top: 0.6rem; min-height: 1.1rem; }
+  .err { color: #dc2626; } .ok { color: #16a34a; } .info { color: #555; }
+  #preview-wrap { display: none; }
+  #preview-img { width: 100%; border-radius: 8px; display: block; }
+  .meta { font-size: 0.78rem; color: #666; margin-top: 0.5rem; margin-bottom: 0.25rem; }
+  .tag { display: inline-block; background: #eef2ff; color: #4a6cf7; font-size: 0.75rem; padding: 2px 8px; border-radius: 20px; font-weight: 500; margin-right: 4px; }
+  .divider { border: none; border-top: 1px solid #eee; margin: 0.75rem 0; }
+  .key-row { display: flex; gap: 8px; align-items: center; }
+  .key-row input { flex: 1; }
+  .key-toggle { padding: 0.4rem 0.7rem; border: 1px solid #d0d0d0; border-radius: 8px; background: #f5f5f5; cursor: pointer; font-size: 0.8rem; white-space: nowrap; color: #555; }
+  .saved-badge { font-size: 0.75rem; color: #16a34a; margin-top: 0.3rem; display: none; }
+  .history-label { font-size: 0.8rem; font-weight: 500; color: #555; margin-bottom: 0.35rem; margin-top: 0.75rem; }
+  .history-list { list-style: none; max-height: 140px; overflow-y: auto; border: 1px solid #e0e0e0; border-radius: 8px; }
+  .history-list li { padding: 0.45rem 0.75rem; font-size: 0.85rem; cursor: pointer; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+  .history-list li:last-child { border-bottom: none; }
+  .history-list li:hover { background: #f5f7ff; }
+  .history-list li span.addr { flex: 1; color: #1a1a1a; }
+  .history-list li span.del { color: #dc2626; font-size: 0.75rem; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+  .history-list li span.del:hover { background: #fee2e2; }
+  .empty-history { font-size: 0.8rem; color: #aaa; padding: 0.5rem 0.75rem; }
+  .compass-note { font-size: 0.75rem; color: #888; margin-top: 0.4rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🛰️ Satellite Screenshot Agent</h1>
+  <p class="subtitle">North-aligned rooftop satellite imagery — bookmark this page and reuse anytime</p>
+
+  <div class="card">
+    <label>Google Maps API Key</label>
+    <div class="key-row">
+      <input type="password" id="apiKey" placeholder="Paste your API key (saved in browser)" autocomplete="off" />
+      <button class="key-toggle" onclick="toggleKey()">Show</button>
+      <button class="key-toggle" onclick="saveKey()">Save</button>
+    </div>
+    <div class="saved-badge" id="saved-badge">✓ Key saved in this browser</div>
+    <p class="compass-note">Key is stored only in your browser's localStorage — never sent anywhere except Google.</p>
+  </div>
+
+  <div class="card">
+    <label>Address</label>
+    <input type="text" id="address" placeholder="e.g. 3907 Rock Bay Drive, Victoria BC" />
+
+    <div id="history-section" style="display:none;">
+      <p class="history-label">Recent addresses</p>
+      <ul class="history-list" id="history-list"></ul>
+    </div>
+
+    <hr class="divider">
+    <div class="row">
+      <div>
+        <label>Zoom level</label>
+        <select id="zoom">
+          <option value="15">15 — Neighborhood</option>
+          <option value="16">16 — Block</option>
+          <option value="17">17 — Building</option>
+          <option value="18">18 — Rooftop</option>
+          <option value="19">19 — Close-up</option>
+          <option value="20" selected>20 — Rooftop detail</option>
+        </select>
+      </div>
+      <div>
+        <label>Image size</label>
+        <select id="size">
+          <option value="640x640" selected>640 × 640 px</option>
+          <option value="800x600">800 × 600 px</option>
+          <option value="1280x720">1280 × 720 px</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn-primary" id="captureBtn" onclick="capture()">📷 Capture Screenshot</button>
+    <div id="status"></div>
+  </div>
+
+  <div id="preview-wrap">
+    <div class="card">
+      <img id="preview-img" alt="Satellite view" crossorigin="anonymous" />
+      <div class="meta">
+        <span class="tag">⬆ North-aligned</span>
+        <span class="tag">Satellite</span>
+        <span id="meta-text"></span>
+      </div>
+      <button class="btn-dl" id="dlBtn">⬇ Download JPG to Desktop</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'sat_agent_apikey';
+const HISTORY_KEY = 'sat_agent_history';
+
+function loadKey() {
+  const k = localStorage.getItem(STORAGE_KEY);
+  if (k) {
+    document.getElementById('apiKey').value = k;
+    document.getElementById('saved-badge').style.display = 'block';
+  }
+}
+
+function saveKey() {
+  const k = document.getElementById('apiKey').value.trim();
+  if (!k) { setStatus('No key to save.', 'err'); return; }
+  localStorage.setItem(STORAGE_KEY, k);
+  document.getElementById('saved-badge').style.display = 'block';
+  setStatus('API key saved in browser.', 'ok');
+}
+
+function toggleKey() {
+  const inp = document.getElementById('apiKey');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; }
+}
+
+function saveToHistory(addr) {
+  let h = getHistory().filter(a => a !== addr);
+  h.unshift(addr);
+  h = h.slice(0, 10);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
+  renderHistory();
+}
+
+function deleteFromHistory(addr) {
+  const h = getHistory().filter(a => a !== addr);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(h));
+  renderHistory();
+}
+
+function renderHistory() {
+  const h = getHistory();
+  const sec = document.getElementById('history-section');
+  const ul = document.getElementById('history-list');
+  if (!h.length) { sec.style.display = 'none'; return; }
+  sec.style.display = 'block';
+  ul.innerHTML = h.map(a =>
+    `<li>
+      <span class="addr" onclick="useHistory('${a.replace(/'/g,"\\'")}')">📍 ${a}</span>
+      <span class="del" onclick="deleteFromHistory('${a.replace(/'/g,"\\'")}')">✕</span>
+    </li>`
+  ).join('');
+}
+
+function useHistory(addr) {
+  document.getElementById('address').value = addr;
+  capture();
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = type || 'info';
+}
+
+function capture() {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  const address = document.getElementById('address').value.trim();
+  const zoom = document.getElementById('zoom').value;
+  const size = document.getElementById('size').value;
+  const btn = document.getElementById('captureBtn');
+
+  if (!apiKey) { setStatus('Please enter your Google Maps API key.', 'err'); return; }
+  if (!address) { setStatus('Please enter an address.', 'err'); return; }
+
+  btn.disabled = true;
+  setStatus('Loading satellite image…', 'info');
+  document.getElementById('preview-wrap').style.display = 'none';
+
+  const imgUrl = [
+    'https://maps.googleapis.com/maps/api/staticmap',
+    '?center=' + encodeURIComponent(address),
+    '&zoom=' + zoom,
+    '&size=' + size,
+    '&maptype=satellite',
+    '&scale=2',
+    '&format=jpg',
+    '&heading=0',
+    '&key=' + apiKey
+  ].join('');
+
+  const img = document.getElementById('preview-img');
+
+  img.onload = function() {
+    const safeAddr = address.replace(/[^a-z0-9]/gi, '_').substring(0, 60);
+    const filename = 'satellite_' + safeAddr + '_z' + zoom + '.jpg';
+    document.getElementById('meta-text').textContent = address + ' · zoom ' + zoom;
+    document.getElementById('preview-wrap').style.display = 'block';
+    setStatus('✓ Image loaded successfully.', 'ok');
+    btn.disabled = false;
+    saveToHistory(address);
+
+    document.getElementById('dlBtn').onclick = function() {
+      fetch(imgUrl)
+        .then(r => r.blob())
+        .then(blob => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = filename;
+          a.click();
+        })
+        .catch(() => setStatus('Download failed — right-click image and choose Save image as…', 'err'));
+    };
+  };
+
+  img.onerror = function() {
+    setStatus('Image failed to load — check your API key and that Maps Static API is enabled.', 'err');
+    btn.disabled = false;
+  };
+
+  img.src = imgUrl;
+}
+
+document.getElementById('address').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') capture();
+});
+
+loadKey();
+renderHistory();
+</script>
+</body>
+</html>
